@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalender</title>
+<style>
+  body { font-family: -apple-system, sans-serif; margin: 16px; color-scheme: light dark; }
+  header { display: flex; justify-content: space-between; align-items: center; }
+  button { font-size: 18px; padding: 8px 14px; border-radius: 8px; border: 1px solid #8884; }
+  #grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+  #grid button { padding: 10px 0; }
+  #grid .sel { background: #d6336c; color: white; }
+  #grid .has { font-weight: bold; text-decoration: underline; }
+  li { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
+</style>
+</head>
+<body>
+<header>
+  <button id="prev">‹</button>
+  <h2 id="title"></h2>
+  <button id="next">›</button>
+</header>
+<div id="grid"></div>
+<h3 id="day"></h3>
+<ul id="list"></ul>
+<button id="add">+ Termin</button>
+
+<script>
+let events = JSON.parse(localStorage.getItem("events") || "{}");
+let view = new Date();
+let selected = key(new Date());
+const $ = id => document.getElementById(id);
+
+function key(d) {
+  return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate();
+}
+
+function save() {
+  localStorage.setItem("events", JSON.stringify(events));
+  draw();
+}
+
+function draw() {
+  const y = view.getFullYear(), m = view.getMonth();
+  $("title").textContent = view.toLocaleDateString("de-DE", { month: "long", year: "numeric" });
+  $("grid").innerHTML = "";
+  ["Mo","Di","Mi","Do","Fr","Sa","So"].forEach(n => {
+    const s = document.createElement("span");
+    s.textContent = n;
+    $("grid").append(s);
+  });
+  const offset = (new Date(y, m, 1).getDay() + 6) % 7;
+  for (let i = 0; i < offset; i++) $("grid").append(document.createElement("span"));
+  const days = new Date(y, m + 1, 0).getDate();
+  for (let d = 1; d <= days; d++) {
+    const k = key(new Date(y, m, d));
+    const b = document.createElement("button");
+    b.textContent = d;
+    if (events[k]) b.classList.add("has");
+    if (k === selected) b.classList.add("sel");
+    b.onclick = () => { selected = k; draw(); };
+    $("grid").append(b);
+  }
+  const [sy, sm, sd] = selected.split("-");
+  $("day").textContent = "Termine am " + sd + "." + sm + "." + sy;
+  $("list").innerHTML = "";
+  (events[selected] || []).forEach((text, i) => {
+    const li = document.createElement("li");
+    const x = document.createElement("button");
+    x.textContent = "✕";
+    x.onclick = () => {
+      events[selected].splice(i, 1);
+      if (!events[selected].length) delete events[selected];
+      save();
+    };
+    li.append(text, x);
+    $("list").append(li);
+  });
+}
+
+$("prev").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); draw(); };
+$("next").onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); draw(); };
+$("add").onclick = () => {
+  const text = prompt("Was steht an?");
+  if (text) { (events[selected] ||= []).push(text); save(); }
+};
+draw();
+</script>
+</body>
+</html>
